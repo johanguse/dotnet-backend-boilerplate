@@ -1,0 +1,50 @@
+@api = http://localhost:5080/api/v1
+@kc = http://localhost:8081/realms/boilerplate/protocol/openid-connect/token
+
+### Token (users: alice, bob, manager, admin, guest; password = username)
+# @name login
+POST {{kc}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=boilerplate-web&username=alice&password=alice
+
+###
+@token = {{login.response.body.access_token}}
+GET {{api}}/users/me
+Authorization: Bearer {{token}}
+
+###
+# @name org
+POST {{api}}/organizations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Acme" }
+
+###
+POST {{api}}/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Website", "organizationId": {{org.response.body.id}} }
+
+###
+GET {{api}}/projects?organizationId={{org.response.body.id}}&page=1&size=20
+Authorization: Bearer {{token}}
+
+### In Development without email settings, the link is in the API log
+POST {{api}}/organizations/{{org.response.body.id}}/invite
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "email": "bob@example.com", "role": "member" }
+
+### Use Bob's token
+POST {{api}}/invitations/accept
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "token": "paste-the-token-from-the-link" }
+
+###
+GET {{api}}/subscriptions/plans

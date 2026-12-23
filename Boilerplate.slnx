@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Boilerplate.Api/Boilerplate.Api.csproj" />
+    <Project Path="src/Boilerplate.BuildingBlocks/Boilerplate.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Boilerplate.Modules.Billing/Boilerplate.Modules.Billing.csproj" />
+    <Project Path="src/Modules/Boilerplate.Modules.Fiscal/Boilerplate.Modules.Fiscal.csproj" />
+    <Project Path="src/Modules/Boilerplate.Modules.Organizations/Boilerplate.Modules.Organizations.csproj" />
+    <Project Path="src/Modules/Boilerplate.Modules.Users/Boilerplate.Modules.Users.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Boilerplate.IntegrationTests/Boilerplate.IntegrationTests.csproj" />
+    <Project Path="tests/Boilerplate.UnitTests/Boilerplate.UnitTests.csproj" />
+  </Folder>
+</Solution>

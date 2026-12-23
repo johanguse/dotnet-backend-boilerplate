@@ -1,0 +1,10 @@
+bin/
+obj/
+TestResults/
+coverage*.json
+coverage*.xml
+.env
+.env.*
+*.user
+.vs/
+.idea/

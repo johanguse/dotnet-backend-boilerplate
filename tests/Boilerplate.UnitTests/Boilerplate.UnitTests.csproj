@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Modules/Boilerplate.Modules.Organizations/Boilerplate.Modules.Organizations.csproj" />
+  </ItemGroup>
+</Project>
