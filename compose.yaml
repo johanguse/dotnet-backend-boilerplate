@@ -44,7 +44,7 @@ services:
 
   migrate:
     <<: *api
-    command: ["--migrate"]
+    command: ["--migrate", "--seed"]
     depends_on:
       db: { condition: service_healthy }
 

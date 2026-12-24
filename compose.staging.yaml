@@ -1,0 +1,48 @@
+# Staging deployment using the exact same immutable production image.
+# Set IMAGE=ghcr.io/<owner>/<repo>:latest to deploy a pre-built CI image, or omit to build locally.
+name: dotnet-boilerplate-staging
+
+x-api: &api
+  image: ${IMAGE:-boilerplate-api:staging}
+  build:
+    context: .
+    target: final
+  environment:
+    ASPNETCORE_ENVIRONMENT: Staging
+    ConnectionStrings__Database: ${DATABASE_URL:?Set DATABASE_URL}
+    Keycloak__Authority: ${KEYCLOAK_AUTHORITY:?Set KEYCLOAK_AUTHORITY}
+    Keycloak__MetadataAddress: ${KEYCLOAK_METADATA_ADDRESS:-}
+    Keycloak__ClientId: ${KEYCLOAK_CLIENT_ID:-boilerplate-api}
+    Cors__Origins__0: ${FRONTEND_URL:?Set FRONTEND_URL}
+    Frontend__Url: ${FRONTEND_URL}
+    ForwardedHeaders__KnownProxies__0: ${FORWARDED_KNOWN_PROXY:-}
+    ForwardedHeaders__KnownIPNetworks__0: ${FORWARDED_KNOWN_NETWORK:-}
+    Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+    Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
+    Storage__Endpoint: ${R2_ENDPOINT_URL:-}
+    Storage__AccessKeyId: ${R2_ACCESS_KEY_ID:-}
+    Storage__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
+    Storage__Bucket: ${R2_BUCKET:-uploads}
+    Storage__PublicUrl: ${R2_PUBLIC_URL:-}
+    Email__AccountId: ${EMAIL_ACCOUNT_ID:-}
+    Email__ApiToken: ${EMAIL_API_TOKEN:-}
+    Email__From: ${EMAIL_FROM:-}
+    Chat__ApiKey: ${OPENROUTER_API_KEY:-}
+    Fiscal__Enabled: ${FISCAL_ENABLED:-false}
+    Fiscal__IssueOnPayment: ${FISCAL_ISSUE_ON_PAYMENT:-false}
+    Fiscal__Production: "false"
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+services:
+  migrate:
+    <<: *api
+    command: ["--migrate", "--seed"]
+    restart: "no"
+
+  api:
+    <<: *api
+    ports: ["127.0.0.1:${API_PORT:-5080}:8080"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully

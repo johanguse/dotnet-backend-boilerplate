@@ -31,6 +31,7 @@ builder.Services.AddValidation();
 builder.Services.AddOptions<ChatOptions>().BindConfiguration(ChatOptions.Section);
 builder.Services.AddHttpClient(ChatEndpoints.Client);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddApiForwardedHeaders(builder.Configuration);
 builder.Services.AddApiProblemDetails();
 builder.Services.AddApiRateLimiting();
 builder.Services.AddHttpClient();
@@ -51,17 +52,37 @@ builder.AddTelemetry();
 
 var app = builder.Build();
 
-// Migrations are an explicit release step, never part of normal startup.
-if (args.Contains("--migrate"))
+// Migrations and sample seeding are explicit release/dev steps, never part of normal startup.
+var migrate = args.Contains("--migrate");
+var seed = args.Contains("--seed");
+if (migrate || seed)
 {
-    foreach (var module in modules)
+    if (seed && !SeedGuard.CanSeed(app.Environment))
     {
-        await module.MigrateAsync(app.Services, CancellationToken.None);
+        throw new InvalidOperationException(
+            $"Refusing to run --seed in '{app.Environment.EnvironmentName}'. Allowed only in Development and Staging.");
+    }
+
+    if (migrate)
+    {
+        foreach (var module in modules)
+        {
+            await module.MigrateAsync(app.Services, CancellationToken.None);
+        }
+    }
+
+    if (seed)
+    {
+        foreach (var module in modules)
+        {
+            await module.SeedAsync(app.Services, CancellationToken.None);
+        }
     }
 
     return;
 }
 
+app.UseForwardedHeaders();
 app.UseCorrelationId();
 app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
@@ -79,7 +100,7 @@ app.UseRateLimiter();
 app.UseAccounts();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 {
     app.MapOpenApi();
     app.MapScalarApiReference("/docs");

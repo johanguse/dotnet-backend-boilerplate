@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using Boilerplate.BuildingBlocks.Modules;
+using Boilerplate.Modules.Organizations;
 using Boilerplate.Modules.Organizations.Data;
+using Boilerplate.Modules.Users;
 using Boilerplate.Modules.Users.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -124,5 +127,36 @@ public sealed class PlatformTests(ApiFixture api) : TestBase(api)
 
         await ProblemAsync(await alice.PostAsJsonAsync($"{V1}/chat/stream", new { messages = Array.Empty<object>() }),
             HttpStatusCode.UnprocessableEntity, "GENERAL_VALIDATION_ERROR");
+    }
+
+    [Fact]
+    public async Task Seeding_is_idempotent_and_matches_keycloak_logins()
+    {
+        IModule[] modules = [new UsersModule(), new OrganizationsModule()];
+        for (var run = 0; run < 2; run++)
+        {
+            foreach (var module in modules)
+            {
+                await module.SeedAsync(Api.Services, CancellationToken.None);
+            }
+        }
+
+        var alice = await Api.ClientForAsync("alice");
+        var orgs = (await ReadAsync(await alice.GetAsync($"{V1}/organizations?size=100")))
+            .GetProperty("items").EnumerateArray().ToList();
+        var demo = Assert.Single(orgs, o => o.GetProperty("slug").GetString() == "demo-workspace");
+        Assert.Equal("owner", demo.GetProperty("my_role").GetString());
+        Assert.Equal(2, demo.GetProperty("active_projects").GetInt32());
+
+        var demoId = demo.GetProperty("id").GetInt32();
+        var projects = (await ReadAsync(await alice.GetAsync($"{V1}/projects?organizationId={demoId}")))
+            .GetProperty("items").EnumerateArray().Select(p => p.GetProperty("name").GetString()).ToList();
+        Assert.Equal(2, projects.Count);
+        Assert.Contains("Core API", projects);
+        Assert.Contains("Customer Portal", projects);
+
+        var bob = await Api.ClientForAsync("bob");
+        var bobDemo = await ReadAsync(await bob.GetAsync($"{V1}/organizations/{demoId}"));
+        Assert.Equal("member", bobDemo.GetProperty("my_role").GetString());
     }
 }

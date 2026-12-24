@@ -2,6 +2,7 @@ using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.BuildingBlocks.Modules;
 using Boilerplate.BuildingBlocks.Persistence;
 using Boilerplate.Modules.Organizations.Data;
+using Boilerplate.Modules.Organizations.Domain;
 using Boilerplate.Modules.Organizations.Features;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -40,5 +41,79 @@ public sealed class OrganizationsModule : IModule
         await using var scope = services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<OrganizationsDbContext>().Database
             .MigrateAsync(cancellationToken);
+    }
+
+    public async Task SeedAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<IUserDirectory>();
+        var alice = await users.FindByEmailAsync("alice@example.com", cancellationToken);
+        if (alice is null)
+        {
+            return;
+        }
+
+        var db = scope.ServiceProvider.GetRequiredService<OrganizationsDbContext>();
+        var organization = await db.Organizations.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(o => o.Slug == "demo-workspace", cancellationToken);
+        if (organization is null)
+        {
+            organization = new Organization
+            {
+                Name = "Demo Workspace",
+                Slug = "demo-workspace",
+                Description = "Sample workspace seeded for local development and staging",
+                PlanName = "free",
+                SubscriptionStatus = "active",
+            };
+            db.Organizations.Add(organization);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var manager = await users.FindByEmailAsync("manager@example.com", cancellationToken);
+        var bob = await users.FindByEmailAsync("bob@example.com", cancellationToken);
+        (int UserId, OrgRole Role)[] memberships =
+        [
+            (alice.Id, OrgRole.Owner),
+            ..(manager is null ? Array.Empty<(int, OrgRole)>() : [(manager.Id, OrgRole.Admin)]),
+            ..(bob is null ? Array.Empty<(int, OrgRole)>() : [(bob.Id, OrgRole.Member)]),
+        ];
+
+        foreach (var (userId, role) in memberships)
+        {
+            var exists = await db.Members.AnyAsync(
+                m => m.OrganizationId == organization.Id && m.UserId == userId, cancellationToken);
+            if (!exists)
+            {
+                db.Members.Add(new Member { OrganizationId = organization.Id, UserId = userId, Role = role });
+            }
+        }
+
+        (string Name, string Description)[] sampleProjects =
+        [
+            ("Core API", "Primary backend service and integrations"),
+            ("Customer Portal", "Tenant-facing web application"),
+        ];
+
+        foreach (var (name, description) in sampleProjects)
+        {
+            var exists = await db.Projects.IgnoreQueryFilters().AnyAsync(
+                p => p.OrganizationId == organization.Id && p.Name == name, cancellationToken);
+            if (!exists)
+            {
+                db.Projects.Add(new Project
+                {
+                    OrganizationId = organization.Id,
+                    Name = name,
+                    Description = description,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        organization.ActiveProjects = await db.Projects.IgnoreQueryFilters()
+            .CountAsync(p => p.OrganizationId == organization.Id, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

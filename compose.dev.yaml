@@ -1,0 +1,21 @@
+# Local development hot-reload override.
+# Usage: make dev (docker compose -f compose.yaml -f compose.dev.yaml up --build)
+services:
+  api:
+    build:
+      context: .
+      target: dev
+    volumes:
+      - ./src:/src/src
+      - /src/src/Boilerplate.Api/bin
+      - /src/src/Boilerplate.Api/obj
+      - /src/src/Boilerplate.BuildingBlocks/bin
+      - /src/src/Boilerplate.BuildingBlocks/obj
+      - /src/src/Modules/Boilerplate.Modules.Users/bin
+      - /src/src/Modules/Boilerplate.Modules.Users/obj
+      - /src/src/Modules/Boilerplate.Modules.Organizations/bin
+      - /src/src/Modules/Boilerplate.Modules.Organizations/obj
+      - /src/src/Modules/Boilerplate.Modules.Billing/bin
+      - /src/src/Modules/Boilerplate.Modules.Billing/obj
+      - /src/src/Modules/Boilerplate.Modules.Fiscal/bin
+      - /src/src/Modules/Boilerplate.Modules.Fiscal/obj

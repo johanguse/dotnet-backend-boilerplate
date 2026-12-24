@@ -1,5 +1,5 @@
 # Project
-- .NET 10, Minimal APIs, EF Core 10, PostgreSQL
+- .NET 11, Minimal APIs, EF Core 11, PostgreSQL
 - Build: dotnet build -warnaserror
 - Test: dotnet test (must pass before "done")
 

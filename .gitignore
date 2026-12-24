@@ -5,6 +5,7 @@ coverage*.json
 coverage*.xml
 .env
 .env.*
+!.env.example
 *.user
 .vs/
 .idea/
