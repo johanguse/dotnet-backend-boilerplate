@@ -1,6 +1,5 @@
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.Modules.Organizations.Data;
-using Boilerplate.Modules.Organizations.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace Boilerplate.Modules.Organizations.Features;

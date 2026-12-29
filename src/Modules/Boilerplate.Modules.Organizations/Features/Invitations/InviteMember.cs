@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Security.Cryptography;
-using System.Text;
 using Boilerplate.BuildingBlocks;
 using Boilerplate.BuildingBlocks.Api;
 using Boilerplate.BuildingBlocks.Contracts;
@@ -25,28 +24,28 @@ public sealed record InviteMemberRequest
     [MaxLength(500)] public string? Message { get; init; }
 }
 
-public sealed record AcceptInvitationRequest
-{
-    [Required, MaxLength(128)] public required string Token { get; init; }
-}
-
 public sealed record InvitationResponse(
     int Id, string Email, string Role, string Status, DateTimeOffset CreatedAt, bool EmailSent) : ISnakeCase;
 
-public sealed record AcceptedInvitation(int OrganizationId, string Role) : ISnakeCase;
-
-public static class Invitations
+public static class InviteMember
 {
-    public static void MapInvite(this RouteGroupBuilder organizations) =>
-        organizations.MapPost("/{id:int}/invite", InviteAsync).WithName("organizationsInvite");
+    public static void MapInviteMember(this RouteGroupBuilder organizations) =>
+        organizations.MapPost("/{id:int}/invite", HandleAsync).WithName("organizationsInvite");
 
-    public static void MapAccept(this RouteGroupBuilder invitations) =>
-        invitations.MapPost("/accept", AcceptAsync).WithName("invitationsAccept");
+    private static EmailMessage Message(
+        string to, string inviter, string organization, string link, string? note)
+    {
+        static string E(string value) => WebUtility.HtmlEncode(value);
+        var quoted = string.IsNullOrWhiteSpace(note) ? "" : $"<blockquote>{E(note)}</blockquote>";
+        return new EmailMessage(
+            to,
+            $"You've been invited to join {organization}",
+            $"<p>{E(inviter)} has invited you to join <strong>{E(organization)}</strong>.</p>{quoted}"
+            + $"<p><a href=\"{E(link)}\">Accept invitation</a></p><p>This invitation expires in 7 days.</p>",
+            $"{inviter} invited you to join {organization}. Accept the invitation: {link}");
+    }
 
-    internal static string Hash(string token) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
-
-    private static async Task<Ok<InvitationResponse>> InviteAsync(
+    private static async Task<Ok<InvitationResponse>> HandleAsync(
         int id, InviteMemberRequest request, OrganizationsDbContext db, AccountContext account,
         IUserDirectory users, IEmailSender email, IOptions<FrontendOptions> frontend, TimeProvider clock,
         CancellationToken cancellationToken)
@@ -77,7 +76,7 @@ public static class Invitations
             InvitedById = inviter.Id,
             Email = address,
             Role = Enum.Parse<OrgRole>(request.Role, ignoreCase: true),
-            TokenHash = Hash(token),
+            TokenHash = InvitationToken.Hash(token),
             ExpiresAt = now.AddDays(7),
         };
         db.Invitations.Add(invitation);
@@ -97,56 +96,5 @@ public static class Invitations
 
         return TypedResults.Ok(new InvitationResponse(
             invitation.Id, invitation.Email, invitation.Role.Name(), invitation.Status, invitation.CreatedAt, sent));
-    }
-
-    private static async Task<Ok<AcceptedInvitation>> AcceptAsync(
-        AcceptInvitationRequest request, OrganizationsDbContext db, AccountContext account, TimeProvider clock,
-        CancellationToken cancellationToken)
-    {
-        var user = account.Require();
-        var hash = Hash(request.Token);
-        var invitation = await db.Invitations.FirstOrDefaultAsync(i => i.TokenHash == hash, cancellationToken);
-        // The link alone is not enough: it must be used by the verified owner of the invited address.
-        if (invitation is null || invitation.Status != "pending" || invitation.ExpiresAt <= clock.GetUtcNow()
-            || !user.EmailVerified || !string.Equals(user.Email, invitation.Email, StringComparison.OrdinalIgnoreCase))
-        {
-            throw ApiException.NotFound("INVITATION_NOT_FOUND", "Invitation not found or no longer valid");
-        }
-
-        invitation.Status = "accepted";
-        if (!await db.Members.AnyAsync(
-                m => m.OrganizationId == invitation.OrganizationId && m.UserId == user.Id, cancellationToken))
-        {
-            db.Members.Add(new Member
-            {
-                OrganizationId = invitation.OrganizationId,
-                UserId = user.Id,
-                Role = invitation.Role,
-            });
-        }
-
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw ApiException.Conflict("INVITATION_ALREADY_USED", "Invitation was already used");
-        }
-
-        return TypedResults.Ok(new AcceptedInvitation(invitation.OrganizationId, invitation.Role.Name()));
-    }
-
-    private static EmailMessage Message(
-        string to, string inviter, string organization, string link, string? note)
-    {
-        static string E(string value) => WebUtility.HtmlEncode(value);
-        var quoted = string.IsNullOrWhiteSpace(note) ? "" : $"<blockquote>{E(note)}</blockquote>";
-        return new EmailMessage(
-            to,
-            $"You've been invited to join {organization}",
-            $"<p>{E(inviter)} has invited you to join <strong>{E(organization)}</strong>.</p>{quoted}"
-            + $"<p><a href=\"{E(link)}\">Accept invitation</a></p><p>This invitation expires in 7 days.</p>",
-            $"{inviter} invited you to join {organization}. Accept the invitation: {link}");
     }
 }

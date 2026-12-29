@@ -1,3 +1,4 @@
+using Boilerplate.BuildingBlocks.Auth;
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.BuildingBlocks.Modules;
 using Boilerplate.BuildingBlocks.Persistence;
@@ -27,10 +28,21 @@ public sealed class UsersModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder routes)
     {
         var users = routes.MapGroup("/users").WithTags("users").RequireAuthorization();
-        users.MapProfile();
-        users.MapAdminUsers();
-        users.MapAvatar("/profile/image");
-        routes.MapGroup("/uploads").WithTags("uploads").RequireAuthorization().MapAvatar("/avatar");
+        users.MapGetMe();
+        users.MapUpdateProfile();
+        users.MapRegisterPushToken();
+
+        var admin = users.MapGroup("/admin/users").RequireRoles(SystemRoles.Superuser);
+        admin.MapListUsers();
+        admin.MapGetUser();
+        admin.MapUpdateUser();
+        admin.MapDeleteUser();
+
+        users.MapUploadAvatar("/profile/image");
+        users.MapDeleteAvatar("/profile/image");
+        var uploads = routes.MapGroup("/uploads").WithTags("uploads").RequireAuthorization();
+        uploads.MapUploadAvatar("/avatar");
+        uploads.MapDeleteAvatar("/avatar");
     }
 
     public async Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken)

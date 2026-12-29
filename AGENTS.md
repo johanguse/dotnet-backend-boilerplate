@@ -9,7 +9,7 @@
 
 # API
 - TypedResults, errors as ProblemDetails
-- New endpoints: copy src/Modules/Boilerplate.Modules.Organizations/Features/CreateProject.cs
+- New endpoints: copy src/Modules/Boilerplate.Modules.Organizations/Features/Projects/CreateProject.cs
 
 # Data
 - AsNoTracking for reads

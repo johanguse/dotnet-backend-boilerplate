@@ -119,7 +119,11 @@ var api = app.MapGroup("/api/v1")
     .ProducesProblem(StatusCodes.Status403Forbidden);
 api.MapGroup("/health").MapHealthEndpoints().WithTags("health");
 api.MapMeEndpoints();
-api.MapUploadEndpoints();
+var uploads = api.MapGroup("/uploads").WithTags("uploads").RequireAuthorization();
+uploads.MapPresignUpload();
+uploads.MapCreateDownloadUrl();
+uploads.MapUploadFile();
+uploads.MapDeleteFile();
 api.MapChatEndpoints();
 foreach (var module in modules)
 {

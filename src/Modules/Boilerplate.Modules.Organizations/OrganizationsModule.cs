@@ -25,15 +25,25 @@ public sealed class OrganizationsModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder routes)
     {
         var organizations = routes.MapGroup("/organizations").WithTags("organizations").RequireAuthorization();
-        organizations.MapOrganizations();
-        organizations.MapMembers();
-        organizations.MapInvite();
+        organizations.MapCreateOrganization();
+        organizations.MapListOrganizations();
+        organizations.MapGetOrganization();
+        organizations.MapUpdateOrganization();
+        organizations.MapDeleteOrganization();
+        organizations.MapUploadOrganizationLogo();
+        organizations.MapDeleteOrganizationLogo();
+        organizations.MapListMembers();
+        organizations.MapRemoveMember();
+        organizations.MapInviteMember();
 
-        routes.MapGroup("/invitations").WithTags("organizations").RequireAuthorization().MapAccept();
+        routes.MapGroup("/invitations").WithTags("organizations").RequireAuthorization().MapAcceptInvitation();
 
         var projects = routes.MapGroup("/projects").WithTags("projects").RequireAuthorization();
         projects.MapCreateProject();
-        projects.MapProjects();
+        projects.MapListProjects();
+        projects.MapGetProject();
+        projects.MapUpdateProject();
+        projects.MapDeleteProject();
     }
 
     public async Task MigrateAsync(IServiceProvider services, CancellationToken cancellationToken)

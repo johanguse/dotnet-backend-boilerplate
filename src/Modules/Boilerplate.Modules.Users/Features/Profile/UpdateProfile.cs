@@ -29,29 +29,12 @@ public sealed record UpdateProfileRequest
     [MaxLength(255)] public string? CompanyName { get; init; }
 }
 
-public sealed record PushTokenRequest
+public static class UpdateProfile
 {
-    [Required, MaxLength(4096)] public required string Token { get; init; }
-}
+    public static void MapUpdateProfile(this RouteGroupBuilder users) =>
+        users.MapPatch("/me", HandleAsync).WithName("usersUpdateMe");
 
-public static class Profile
-{
-    public static void MapProfile(this RouteGroupBuilder users)
-    {
-        users.MapGet("/me", GetAsync).WithName("usersGetMe");
-        users.MapPatch("/me", UpdateAsync).WithName("usersUpdateMe");
-        users.MapPost("/me/push-token", PushTokenAsync).WithName("usersRegisterPushToken");
-    }
-
-    private static async Task<Ok<UserResponse>> GetAsync(
-        UsersDbContext db, AccountContext account, CancellationToken cancellationToken)
-    {
-        var id = account.Require().Id;
-        return TypedResults.Ok(await db.Users.AsNoTracking().Where(u => u.Id == id)
-            .Select(UserResponse.Projection).SingleAsync(cancellationToken));
-    }
-
-    private static async Task<Ok<UserResponse>> UpdateAsync(
+    private static async Task<Ok<UserResponse>> HandleAsync(
         UpdateProfileRequest request,
         UsersDbContext db,
         AccountContext account,
@@ -100,15 +83,5 @@ public static class Profile
         }
 
         return TypedResults.Ok(UserResponse.From(user));
-    }
-
-    private static async Task<NoContent> PushTokenAsync(
-        PushTokenRequest request, UsersDbContext db, AccountContext account, CancellationToken cancellationToken)
-    {
-        var id = account.Require().Id;
-        var user = await db.Users.SingleAsync(u => u.Id == id, cancellationToken);
-        user.PushToken = request.Token;
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.NoContent();
     }
 }
