@@ -150,9 +150,16 @@ public static class Subscriptions
         return TypedResults.Ok(Paging.Of(items, total, number, take));
     }
 
-    private sealed record Change(
-        Subscription Row, Plan Target, string PriceId, string ItemId, string Kind, long ChargeToday,
-        DateTimeOffset EffectiveAt);
+    private closed record Change(Subscription Row, string Kind, long ChargeToday, DateTimeOffset EffectiveAt);
+
+    private sealed record SamePlan(Subscription Row, DateTimeOffset At) : Change(Row, "same", 0, At);
+
+    private sealed record Downgrade(Subscription Row, string PriceId, DateTimeOffset At)
+        : Change(Row, "downgrade", 0, At);
+
+    private sealed record Upgrade(
+        Subscription Row, string Kind, string PriceId, string ItemId, long ChargeToday, DateTimeOffset At)
+        : Change(Row, Kind, ChargeToday, At);
 
     private static async Task<Change> ComputeAsync(
         int organizationId, PlanChangeRequest request, BillingDbContext db, BillingAccess access,
@@ -176,7 +183,7 @@ public static class Subscriptions
         var now = clock.GetUtcNow();
         if (item.Price.Id == priceId)
         {
-            return new Change(row, target!, priceId, item.Id, "same", 0, now);
+            return new SamePlan(row, now);
         }
 
         var currentAmount = item.Price.UnitAmount ?? 0;
@@ -184,13 +191,13 @@ public static class Subscriptions
         var intervalUp = yearly && item.Price.Recurring?.Interval == "month" && row.PlanId == target.Id;
         if (targetAmount <= currentAmount && !intervalUp)
         {
-            return new Change(row, target, priceId, item.Id, "downgrade", 0,
+            return new Downgrade(row, priceId,
                 SubscriptionSync.Utc(item.CurrentPeriodEnd) ?? row.CurrentPeriodEnd ?? now);
         }
 
         var preview = await stripe.PreviewChangeAsync(
             row.StripeCustomerId, row.StripeSubscriptionId, item.Id, priceId, ct);
-        return new Change(row, target, priceId, item.Id, intervalUp ? "interval_up" : "upgrade",
+        return new Upgrade(row, intervalUp ? "interval_up" : "upgrade", priceId, item.Id,
             preview ?? Math.Max(0, targetAmount - currentAmount), now);
     }
 
@@ -209,9 +216,6 @@ public static class Subscriptions
         var change = await ComputeAsync(organizationId, request, db, access, stripe, clock, ct);
         var row = change.Row;
         var subscriptionId = row.StripeSubscriptionId!;
-        PlanChangeResponse Response(string result, DateTimeOffset? at = null) =>
-            new(true, result, request.Plan, request.Cycle, false, at);
-
         await stripe.ReleaseScheduleAsync(subscriptionId, ct);
         if (row.CancelAtPeriodEnd)
         {
@@ -221,25 +225,37 @@ public static class Subscriptions
         }
 
         SubscriptionSync.ClearSchedule(row);
-        switch (change.Kind)
+        // Change is closed, so the compiler reports any case missing here.
+        var (result, scheduledAt) = change switch
         {
-            case "same":
-                await db.SaveChangesAsync(ct);
-                return TypedResults.Ok(Response("same"));
+            SamePlan => await KeepAsync(),
+            Downgrade downgrade => await ScheduleAsync(downgrade),
+            Upgrade upgrade => await UpgradeAsync(upgrade),
+        };
+        return TypedResults.Ok(new PlanChangeResponse(true, result, request.Plan, request.Cycle, false, scheduledAt));
 
-            case "downgrade":
-                await stripe.SchedulePriceChangeAsync(subscriptionId, change.PriceId, ct);
-                row.ScheduledPlanName = request.Plan;
-                row.ScheduledBillingCycle = request.Cycle;
-                row.ScheduledChangeAt = change.EffectiveAt;
-                await db.SaveChangesAsync(ct);
-                return TypedResults.Ok(Response("scheduled", change.EffectiveAt));
+        async Task<(string, DateTimeOffset?)> KeepAsync()
+        {
+            await db.SaveChangesAsync(ct);
+            return ("same", null);
+        }
 
-            default:
-                var updated = await stripe.ChangePriceAsync(subscriptionId, change.ItemId, change.PriceId, ct);
-                var sync = (SubscriptionSync)services.GetService(typeof(SubscriptionSync))!;
-                await sync.ApplyAsync(row, updated, ct);
-                return TypedResults.Ok(Response("changed"));
+        async Task<(string, DateTimeOffset?)> ScheduleAsync(Downgrade downgrade)
+        {
+            await stripe.SchedulePriceChangeAsync(subscriptionId, downgrade.PriceId, ct);
+            row.ScheduledPlanName = request.Plan;
+            row.ScheduledBillingCycle = request.Cycle;
+            row.ScheduledChangeAt = downgrade.EffectiveAt;
+            await db.SaveChangesAsync(ct);
+            return ("scheduled", downgrade.EffectiveAt);
+        }
+
+        async Task<(string, DateTimeOffset?)> UpgradeAsync(Upgrade upgrade)
+        {
+            var updated = await stripe.ChangePriceAsync(subscriptionId, upgrade.ItemId, upgrade.PriceId, ct);
+            var sync = (SubscriptionSync)services.GetService(typeof(SubscriptionSync))!;
+            await sync.ApplyAsync(row, updated, ct);
+            return ("changed", null);
         }
     }
 

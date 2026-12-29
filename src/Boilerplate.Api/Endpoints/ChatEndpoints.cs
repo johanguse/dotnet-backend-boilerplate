@@ -85,7 +85,7 @@ public static class ChatEndpoints
 
         try
         {
-            using var json = JsonDocument.Parse(line[6..]);
+            using var json = JsonDocument.Parse(line.AsMemory(6));
             return json.RootElement.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0
                 && choices[0].TryGetProperty("delta", out var delta) && delta.TryGetProperty("content", out var content)
                     ? content.GetString()
