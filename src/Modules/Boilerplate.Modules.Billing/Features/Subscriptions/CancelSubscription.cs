@@ -1,7 +1,9 @@
+using Boilerplate.BuildingBlocks.Api;
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.Modules.Billing.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +14,7 @@ public static class CancelSubscription
     public static void MapCancelSubscription(this RouteGroupBuilder organization) =>
         organization.MapPost("/cancel", HandleAsync);
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Ok<SuccessResponse>> HandleAsync(
         int organizationId, BillingDbContext db, BillingAccess access, IStripeGateway stripe, TimeProvider clock,
         CancellationToken ct)
     {
@@ -30,6 +32,6 @@ public static class CancelSubscription
         row.CanceledAt = clock.GetUtcNow();
         SubscriptionSync.ClearSchedule(row);
         await db.SaveChangesAsync(ct);
-        return TypedResults.Ok(new { success = true });
+        return TypedResults.Ok(new SuccessResponse(true));
     }
 }

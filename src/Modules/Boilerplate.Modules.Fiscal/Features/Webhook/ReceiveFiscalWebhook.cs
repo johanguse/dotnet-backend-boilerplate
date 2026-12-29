@@ -5,11 +5,14 @@ using Boilerplate.BuildingBlocks.Errors;
 using Boilerplate.Modules.Fiscal.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Boilerplate.Modules.Fiscal.Features;
+
+public sealed record FiscalWebhookReceipt(bool Received);
 
 public sealed record FiscalWebhookPayload(
     string Event, string Reference, string Status, string? Nfse_number, string? Pdf_url, string? Xml_url,
@@ -20,7 +23,7 @@ public static class ReceiveFiscalWebhook
     public static void MapReceiveFiscalWebhook(this RouteGroupBuilder fiscal) =>
         fiscal.MapPost("/webhook", HandleAsync);
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Ok<FiscalWebhookReceipt>> HandleAsync(
         HttpRequest request, FiscalDbContext db, IOptions<FiscalOptions> options, TimeProvider clock,
         CancellationToken ct)
     {
@@ -73,6 +76,6 @@ public static class ReceiveFiscalWebhook
             await db.SaveChangesAsync(ct);
         }
 
-        return TypedResults.Ok(new { received = true });
+        return TypedResults.Ok(new FiscalWebhookReceipt(true));
     }
 }

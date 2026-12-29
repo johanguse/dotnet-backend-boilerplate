@@ -1,20 +1,24 @@
+using Boilerplate.BuildingBlocks.Api;
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.BuildingBlocks.Errors;
 using Boilerplate.BuildingBlocks.Storage;
 using Boilerplate.Modules.Organizations.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Boilerplate.Modules.Organizations.Features;
+
+public sealed record LogoResponse(string? LogoUrl) : ISnakeCase;
 
 public static class UploadOrganizationLogo
 {
     public static void MapUploadOrganizationLogo(this RouteGroupBuilder organizations) =>
         organizations.MapPost("/{id:int}/logo", HandleAsync).DisableAntiforgery();
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Ok<LogoResponse>> HandleAsync(
         int id, IFormFile? file, OrganizationsDbContext db, AccountContext account, IFileStorage storage,
         CancellationToken cancellationToken)
     {
@@ -36,6 +40,6 @@ public static class UploadOrganizationLogo
         organization.LogoUrl = storage.PublicUrl(key);
         await db.SaveChangesAsync(cancellationToken);
         await OrganizationLogo.RemoveAsync(storage, previous, cancellationToken);
-        return TypedResults.Ok(new { logo_url = organization.LogoUrl });
+        return TypedResults.Ok(new LogoResponse(organization.LogoUrl));
     }
 }

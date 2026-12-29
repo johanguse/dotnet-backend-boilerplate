@@ -5,6 +5,7 @@ using Boilerplate.Modules.Fiscal.Data;
 using Boilerplate.Modules.Fiscal.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,7 +34,7 @@ public static class SaveTaxInfo
     public static void MapSaveTaxInfo(this RouteGroupBuilder mine) =>
         mine.MapPost("/tax-info", HandleAsync);
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Results<Created<TaxInfoResponse>, Ok<TaxInfoResponse>>> HandleAsync(
         TaxInfoRequest request, FiscalDbContext db, AccountContext account, CancellationToken ct)
     {
         if (request.IsBrazilian && (string.IsNullOrWhiteSpace(request.CpfCnpj)

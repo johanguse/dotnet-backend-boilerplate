@@ -1,9 +1,11 @@
+using System.Text.Json.Serialization;
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.BuildingBlocks.Errors;
 using Boilerplate.Modules.Billing.Data;
 using Boilerplate.Modules.Billing.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -230,12 +232,18 @@ internal sealed class StripeEvents(
     }
 }
 
+/// <summary>Carries "status" for a processed delivery and "duplicate" for a repeated one.</summary>
+public sealed record StripeWebhookReceipt(
+    bool Received,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Status = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Duplicate = null);
+
 public static class StripeWebhook
 {
     public static void MapStripeWebhook(this IEndpointRouteBuilder routes) =>
         routes.MapPost("/webhooks/stripe", HandleAsync).WithTags("webhooks");
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Ok<StripeWebhookReceipt>> HandleAsync(
         HttpRequest request, IOptions<StripeOptions> options, IServiceProvider services, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(options.Value.WebhookSecret))
@@ -259,7 +267,7 @@ public static class StripeWebhook
 
         var events = (StripeEvents)services.GetService(typeof(StripeEvents))!;
         return await events.ProcessAsync(received, ct)
-            ? TypedResults.Ok(new { received = true, status = "success" })
-            : TypedResults.Ok(new { received = true, duplicate = true });
+            ? TypedResults.Ok(new StripeWebhookReceipt(true, Status: "success"))
+            : TypedResults.Ok(new StripeWebhookReceipt(true, Duplicate: true));
     }
 }

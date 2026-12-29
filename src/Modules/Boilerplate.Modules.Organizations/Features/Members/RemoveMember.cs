@@ -1,8 +1,10 @@
+using Boilerplate.BuildingBlocks.Api;
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.BuildingBlocks.Errors;
 using Boilerplate.Modules.Organizations.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +15,7 @@ public static class RemoveMember
     public static void MapRemoveMember(this RouteGroupBuilder organizations) =>
         organizations.MapDelete("/{id:int}/members/{memberId:int}", HandleAsync);
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Ok<SuccessResponse>> HandleAsync(
         int id, int memberId, OrganizationsDbContext db, AccountContext account,
         CancellationToken cancellationToken)
     {
@@ -33,6 +35,6 @@ public static class RemoveMember
 
         db.Members.Remove(member);
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(new { success = true });
+        return TypedResults.Ok(new SuccessResponse(true));
     }
 }

@@ -3,6 +3,7 @@ using Boilerplate.BuildingBlocks.Errors;
 using Boilerplate.Modules.Fiscal.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +14,7 @@ public static class GetTaxInfo
     public static void MapGetTaxInfo(this RouteGroupBuilder mine) =>
         mine.MapGet("/tax-info", HandleAsync);
 
-    private static async Task<IResult> HandleAsync(FiscalDbContext db, AccountContext account, CancellationToken ct)
+    private static async Task<Ok<TaxInfoResponse>> HandleAsync(FiscalDbContext db, AccountContext account, CancellationToken ct)
     {
         var userId = account.Require().Id;
         var tax = await db.TaxInfos.AsNoTracking().FirstOrDefaultAsync(t => t.UserId == userId, ct)

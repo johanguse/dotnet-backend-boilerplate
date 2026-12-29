@@ -1,7 +1,9 @@
+using Boilerplate.BuildingBlocks.Api;
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.Modules.Organizations.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +14,7 @@ public static class DeleteProject
     public static void MapDeleteProject(this RouteGroupBuilder projects) =>
         projects.MapDelete("/{id:int}", HandleAsync).WithName("projectsDelete");
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Ok<SuccessResponse>> HandleAsync(
         int id, OrganizationsDbContext db, AccountContext account, CancellationToken cancellationToken)
     {
         var project = await ProjectAccess.FindForWriteAsync(db, id, account, cancellationToken);
@@ -31,6 +33,6 @@ public static class DeleteProject
             .ExecuteUpdateAsync(
                 set => set.SetProperty(o => o.ActiveProjects, o => o.ActiveProjects - 1), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(new { success = true });
+        return TypedResults.Ok(new SuccessResponse(true));
     }
 }

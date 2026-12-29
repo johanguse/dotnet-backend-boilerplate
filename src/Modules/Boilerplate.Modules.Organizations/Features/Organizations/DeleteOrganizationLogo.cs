@@ -1,8 +1,10 @@
+using Boilerplate.BuildingBlocks.Api;
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.BuildingBlocks.Storage;
 using Boilerplate.Modules.Organizations.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +15,7 @@ public static class DeleteOrganizationLogo
     public static void MapDeleteOrganizationLogo(this RouteGroupBuilder organizations) =>
         organizations.MapDelete("/{id:int}/logo", HandleAsync);
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Ok<SuccessResponse>> HandleAsync(
         int id, OrganizationsDbContext db, AccountContext account, IFileStorage storage,
         CancellationToken cancellationToken)
     {
@@ -23,6 +25,6 @@ public static class DeleteOrganizationLogo
         organization.LogoUrl = null;
         await db.SaveChangesAsync(cancellationToken);
         await OrganizationLogo.RemoveAsync(storage, previous, cancellationToken);
-        return TypedResults.Ok(new { success = true });
+        return TypedResults.Ok(new SuccessResponse(true));
     }
 }

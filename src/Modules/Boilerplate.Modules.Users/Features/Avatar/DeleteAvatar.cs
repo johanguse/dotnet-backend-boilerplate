@@ -1,8 +1,10 @@
+using Boilerplate.BuildingBlocks.Api;
 using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.BuildingBlocks.Storage;
 using Boilerplate.Modules.Users.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 
 namespace Boilerplate.Modules.Users.Features;
@@ -13,7 +15,7 @@ public static class DeleteAvatar
     public static void MapDeleteAvatar(this IEndpointRouteBuilder routes, string path) =>
         routes.MapDelete(path, HandleAsync);
 
-    private static async Task<IResult> HandleAsync(
+    private static async Task<Ok<SuccessResponse>> HandleAsync(
         UsersDbContext db, AccountContext account, IFileStorage storage, CancellationToken cancellationToken)
     {
         var user = await AvatarStore.CurrentAsync(db, account, cancellationToken);
@@ -21,6 +23,6 @@ public static class DeleteAvatar
         user.AvatarUrl = null;
         await db.SaveChangesAsync(cancellationToken);
         await AvatarStore.RemoveAsync(storage, previous, cancellationToken);
-        return TypedResults.Ok(new { success = true });
+        return TypedResults.Ok(new SuccessResponse(true));
     }
 }

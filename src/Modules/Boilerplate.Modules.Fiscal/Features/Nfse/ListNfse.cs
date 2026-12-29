@@ -2,6 +2,7 @@ using Boilerplate.BuildingBlocks.Contracts;
 using Boilerplate.Modules.Fiscal.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +15,7 @@ public static class ListNfse
     public static void MapListNfse(this RouteGroupBuilder mine) =>
         mine.MapGet("/nfse", HandleAsync);
 
-    private static async Task<IResult> HandleAsync(FiscalDbContext db, AccountContext account, CancellationToken ct)
+    private static async Task<Ok<NfseList>> HandleAsync(FiscalDbContext db, AccountContext account, CancellationToken ct)
     {
         var userId = account.Require().Id;
         var items = await db.Invoices.AsNoTracking().Where(n => n.UserId == userId)

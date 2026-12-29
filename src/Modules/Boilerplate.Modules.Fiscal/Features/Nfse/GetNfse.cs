@@ -3,6 +3,7 @@ using Boilerplate.BuildingBlocks.Errors;
 using Boilerplate.Modules.Fiscal.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +14,7 @@ public static class GetNfse
     public static void MapGetNfse(this RouteGroupBuilder mine) =>
         mine.MapGet("/nfse/{id:int}", HandleAsync);
 
-    private static async Task<IResult> HandleAsync(int id, FiscalDbContext db, AccountContext account, CancellationToken ct)
+    private static async Task<Ok<NfseResponse>> HandleAsync(int id, FiscalDbContext db, AccountContext account, CancellationToken ct)
     {
         var userId = account.Require().Id;
         // Someone else's document looks the same as a missing one.
