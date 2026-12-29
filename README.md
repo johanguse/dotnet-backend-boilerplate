@@ -35,7 +35,9 @@ src/Boilerplate.Api                 host: modules, pipeline, health, uploads, AI
 keycloak/realm.json                 local realm, also used by the integration tests
 ```
 
-Each module has `Features/`, `Domain/` and `Data/`, its own database schema and audit table. Modules
+Each module has `Features/`, `Domain/` and `Data/`, its own database schema and audit table. In
+`Features/`, each operation has its own file with its request, route and handler, grouped in folders
+such as `Projects/` or `Subscriptions/`; the module class registers the routes. Modules
 never reference each other; they talk through `BuildingBlocks/Contracts`. A new module implements
 `IModule` and is added to the `modules` array in `Program.cs`.
 
@@ -134,6 +136,8 @@ the token issuer and signs everyone out, so choose it early.
 Run `make rename name=Acme` (optionally `slug=acme`) to rename `Boilerplate` across projects,
 namespaces, Docker, CI, and Keycloak config, and drop the modules you do not need. New tenant
 features copy `src/Modules/Boilerplate.Modules.Organizations/Features/Projects/CreateProject.cs`.
+Coding rules for people and AI agents, including the C# 15 and .NET 11 features to use, are in
+`AGENTS.md`.
 
 ## License
 [MIT](LICENSE)
