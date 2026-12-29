@@ -31,7 +31,17 @@ public sealed class FiscalModule : IModule
     {
         if (routes.ServiceProvider.GetRequiredService<IOptions<FiscalOptions>>().Value.Enabled)
         {
-            routes.MapGroup("/fiscal").WithTags("fiscal").MapFiscal();
+            var fiscal = routes.MapGroup("/fiscal").WithTags("fiscal");
+            fiscal.MapListBrazilianStates();
+            fiscal.MapListBrazilianCities();
+            fiscal.MapValidateDocument();
+            fiscal.MapReceiveFiscalWebhook();
+
+            var mine = fiscal.MapGroup("").RequireAuthorization();
+            mine.MapGetTaxInfo();
+            mine.MapSaveTaxInfo();
+            mine.MapListNfse();
+            mine.MapGetNfse();
         }
     }
 

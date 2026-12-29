@@ -133,7 +133,7 @@ the token issuer and signs everyone out, so choose it early.
 ## Starting a project from this
 Run `make rename name=Acme` (optionally `slug=acme`) to rename `Boilerplate` across projects,
 namespaces, Docker, CI, and Keycloak config, and drop the modules you do not need. New tenant
-features copy `src/Modules/Boilerplate.Modules.Organizations/Features/CreateProject.cs`.
+features copy `src/Modules/Boilerplate.Modules.Organizations/Features/Projects/CreateProject.cs`.
 
 ## License
 [MIT](LICENSE)

@@ -33,20 +33,31 @@ public sealed class BillingModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder routes)
     {
         var subscriptions = routes.MapGroup("/subscriptions").WithTags("subscriptions").RequireAuthorization();
-        subscriptions.MapPlans();
-        subscriptions.MapLegacyCheckout();
+        subscriptions.MapListPlans();
+        subscriptions.MapLegacyCreateCheckout();
 
         var canonical = subscriptions.MapGroup("/organizations/{organizationId:int}");
-        canonical.MapGet("/subscription", Features.Subscriptions.GetAsync);
-        canonical.MapOrganizationBilling();
-        canonical.MapCheckout();
-        canonical.MapPlanChanges();
+        canonical.MapGetSubscription("/subscription");
+        MapShared(canonical);
+        canonical.MapCreateCheckout();
+        canonical.MapVerifyCheckout();
+        canonical.MapPreviewPlanChange();
+        canonical.MapChangePlan();
 
         var legacy = subscriptions.MapGroup("/{organizationId:int}");
-        legacy.MapGet("/", Features.Subscriptions.GetAsync);
-        legacy.MapOrganizationBilling();
+        legacy.MapGetSubscription("/");
+        MapShared(legacy);
 
         routes.MapStripeWebhook();
+    }
+
+    /// <summary>Routes shared by the canonical paths and the older aliases.</summary>
+    private static void MapShared(RouteGroupBuilder organization)
+    {
+        organization.MapGetUsage();
+        organization.MapCreatePortal();
+        organization.MapCancelSubscription();
+        organization.MapGetBillingHistory();
     }
 
     /// <summary>Applies migrations, then ensures the plans exist with the configured Stripe price ids.</summary>

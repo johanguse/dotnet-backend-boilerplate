@@ -3,6 +3,7 @@ ARG TARGETARCH
 WORKDIR /src
 
 # Restore as a separate layer so source edits reuse cached NuGet packages.
+# No cache mount: parallel amd64/arm64 restores would corrupt it, and CI doesn't persist it.
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/Modules/Directory.Build.props src/Modules/
 COPY src/Boilerplate.Api/Boilerplate.Api.csproj src/Boilerplate.Api/
@@ -11,8 +12,7 @@ COPY src/Modules/Boilerplate.Modules.Users/Boilerplate.Modules.Users.csproj src/
 COPY src/Modules/Boilerplate.Modules.Organizations/Boilerplate.Modules.Organizations.csproj src/Modules/Boilerplate.Modules.Organizations/
 COPY src/Modules/Boilerplate.Modules.Billing/Boilerplate.Modules.Billing.csproj src/Modules/Boilerplate.Modules.Billing/
 COPY src/Modules/Boilerplate.Modules.Fiscal/Boilerplate.Modules.Fiscal.csproj src/Modules/Boilerplate.Modules.Fiscal/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
-    dotnet restore src/Boilerplate.Api/Boilerplate.Api.csproj -a $TARGETARCH
+RUN dotnet restore src/Boilerplate.Api/Boilerplate.Api.csproj -a $TARGETARCH
 
 # Local dev hot-reload stage: docker build --target dev . (used by compose.dev.yaml).
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS dev
@@ -30,8 +30,7 @@ ENTRYPOINT ["dotnet", "watch", "run", "--no-launch-profile", "--project", "src/B
 FROM restore AS build
 ARG TARGETARCH
 COPY src/ src/
-RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages \
-    dotnet publish src/Boilerplate.Api/Boilerplate.Api.csproj \
+RUN dotnet publish src/Boilerplate.Api/Boilerplate.Api.csproj \
       -c Release \
       -a $TARGETARCH \
       --no-restore \

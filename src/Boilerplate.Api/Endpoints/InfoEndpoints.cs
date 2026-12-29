@@ -1,8 +1,22 @@
+using Boilerplate.BuildingBlocks.Api;
 using Boilerplate.BuildingBlocks.Auth;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Boilerplate.Api.Endpoints;
+
+public sealed record AdminAccessResponse(string Message, string? Username);
+
+public sealed record PongResponse(bool Pong);
+
+public sealed record LiveResponse(bool Live);
+
+public sealed record ReadyResponse(bool Ready);
+
+public sealed record HealthResponse(
+    string Status, DateTimeOffset Timestamp, string? Version, long UptimeSeconds,
+    IReadOnlyDictionary<string, string> Dependencies) : ISnakeCase;
 
 public static class InfoEndpoints
 {
@@ -15,7 +29,7 @@ public static class InfoEndpoints
             .WithSummary("The authenticated user and their client roles");
 
         me.MapGet("/admin", (HttpContext context) =>
-                TypedResults.Ok(new { message = "admin access granted", username = context.User.Identity!.Name }))
+                TypedResults.Ok(new AdminAccessResponse("admin access granted", context.User.Identity!.Name)))
             .RequireRoles(SystemRoles.Superuser)
             .WithName("GetAdminArea")
             .WithSummary("Requires system:admin");
@@ -24,17 +38,17 @@ public static class InfoEndpoints
     public static RouteGroupBuilder MapHealthEndpoints(this RouteGroupBuilder health)
     {
         health.MapGet("/", HealthAsync);
-        health.MapGet("/ping", () => TypedResults.Ok(new { pong = true }));
-        health.MapGet("/live", () => TypedResults.Ok(new { live = true }));
+        health.MapGet("/ping", () => TypedResults.Ok(new PongResponse(true)));
+        health.MapGet("/live", () => TypedResults.Ok(new LiveResponse(true)));
         health.MapGet("/ready", async (IConfiguration configuration, CancellationToken cancellationToken) =>
         {
             var ready = await CanConnectAsync(configuration, cancellationToken);
-            return TypedResults.Json(new { ready }, statusCode: ready ? 200 : 503);
+            return TypedResults.Json(new ReadyResponse(ready), statusCode: ready ? 200 : 503);
         });
         return health;
     }
 
-    public static async Task<IResult> HealthAsync(
+    public static async Task<JsonHttpResult<HealthResponse>> HealthAsync(
         IConfiguration configuration,
         IHttpClientFactory clients,
         IOptions<KeycloakOptions> keycloak,
@@ -63,14 +77,12 @@ public static class InfoEndpoints
 
         var healthy = dependencies.Values.All(v => v == "healthy");
         return TypedResults.Json(
-            new
-            {
-                status = healthy ? "healthy" : "unhealthy",
-                timestamp = DateTimeOffset.UtcNow,
-                version = typeof(InfoEndpoints).Assembly.GetName().Version?.ToString(3),
-                uptime_seconds = (long)(DateTime.UtcNow - System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime()).TotalSeconds,
-                dependencies,
-            },
+            new HealthResponse(
+                healthy ? "healthy" : "unhealthy",
+                DateTimeOffset.UtcNow,
+                typeof(InfoEndpoints).Assembly.GetName().Version?.ToString(3),
+                (long)(DateTime.UtcNow - System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime()).TotalSeconds,
+                dependencies),
             statusCode: healthy ? 200 : 503);
     }
 

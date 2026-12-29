@@ -32,49 +32,17 @@ public sealed record CheckoutRequest
     [JsonPropertyName("cancel_url")] public string? CancelUrl { get; init; }
 }
 
-public sealed record VerifyCheckoutRequest
+public static class CreateCheckout
 {
-    public string? SessionId { get; init; }
-    [JsonPropertyName("session_id")] public string? SessionIdSnake { get; init; }
-}
-
-public static class Checkout
-{
-    public static void MapCheckout(this RouteGroupBuilder organization)
-    {
+    public static void MapCreateCheckout(this RouteGroupBuilder organization) =>
         organization.MapPost("/checkout", (int organizationId, CheckoutRequest request, CheckoutHandler handler,
             CancellationToken ct) => handler.CreateAsync(organizationId, request, ct));
-        organization.MapPost("/verify-checkout", VerifyAsync);
-    }
 
-    public static void MapLegacyCheckout(this RouteGroupBuilder subscriptions) =>
+    public static void MapLegacyCreateCheckout(this RouteGroupBuilder subscriptions) =>
         subscriptions.MapPost("/checkout", (CheckoutRequest request, CheckoutHandler handler, CancellationToken ct) =>
             request.OrganizationId is { } id
                 ? handler.CreateAsync(id, request, ct)
                 : throw ApiException.BadRequest("ORGANIZATION_ID_REQUIRED", "organizationId is required"));
-
-    private static async Task<Ok<VerifyResponse>> VerifyAsync(
-        int organizationId, VerifyCheckoutRequest request, IServiceProvider services, IStripeGateway stripe,
-        BillingAccess access, CancellationToken ct)
-    {
-        await access.RequireAsync(organizationId, OrgRole.Admin, ct);
-        var sessionId = request.SessionIdSnake ?? request.SessionId
-            ?? throw ApiException.BadRequest("SESSION_ID_REQUIRED", "session_id is required");
-        var session = await stripe.GetCheckoutAsync(sessionId, ct);
-        if (session.Mode != "subscription" || session.Status != "complete" || session.SubscriptionId is null)
-        {
-            throw ApiException.Conflict("CHECKOUT_NOT_COMPLETE", "Checkout session is not complete");
-        }
-
-        if (session.Metadata?.GetValueOrDefault("organization_id") != $"{organizationId}")
-        {
-            throw ApiException.Forbidden("Checkout session does not belong to this organization");
-        }
-
-        var events = (StripeEvents)services.GetService(typeof(StripeEvents))!;
-        var plan = await events.CompleteCheckoutAsync(session, ct);
-        return TypedResults.Ok(new VerifyResponse(true, plan, session.Id));
-    }
 }
 
 public sealed class CheckoutHandler(
